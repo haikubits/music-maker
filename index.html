@@ -163,16 +163,31 @@
         import { getFirestore, collection, addDoc, onSnapshot, query, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
         // --- Firebase Setup ---
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
+        let app, auth, db;
+        let currentUser = null;
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
 
-        let currentUser = null;
+        // Safe Initialization
+        try {
+            if (typeof __firebase_config !== 'undefined') {
+                const firebaseConfig = JSON.parse(__firebase_config);
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+            } else {
+                console.warn("Firebase config not found. Running in offline mode.");
+            }
+        } catch (e) {
+            console.error("Firebase initialization error:", e);
+        }
 
         // Auth & Listener
         const initAuth = async () => {
+            if (!auth) {
+                document.getElementById('statusText').innerText = "Offline Mode (Social features disabled)";
+                return;
+            }
+
             try {
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                     await signInWithCustomToken(auth, __initial_auth_token);
@@ -193,19 +208,21 @@
 
         initAuth();
 
-        onAuthStateChanged(auth, (user) => {
-            if (user) {
-                currentUser = user;
-                document.getElementById('statusText').innerText = "Connected. Ready to record.";
-                setupTunesListener();
-            }
-        });
+        if (auth) {
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUser = user;
+                    document.getElementById('statusText').innerText = "Connected. Ready to record.";
+                    setupTunesListener();
+                }
+            });
+        }
 
         // --- Database Logic ---
 
         // Listen for tunes
         function setupTunesListener() {
-            if (!currentUser) return;
+            if (!currentUser || !db) return;
             // Using simple collection query - filtering/sorting in memory as per rules
             const tunesRef = collection(db, 'artifacts', appId, 'public', 'data', 'violin_tunes');
             
@@ -252,12 +269,16 @@
                 });
             }, (error) => {
                 console.error("Error fetching tunes:", error);
+                document.getElementById('tunesList').innerHTML = '<div class="text-center text-red-400 py-4 text-sm">Error loading tunes.</div>';
             });
         }
 
         // Publish Tune
         window.publishCurrentTune = async function() {
-            if (!currentUser) return;
+            if (!currentUser || !db) {
+                alert("You are in Offline Mode. Database connection unavailable.");
+                return;
+            }
             const btn = document.getElementById('publishBtn');
             const author = document.getElementById('authorName').value.trim() || 'Anonymous Virtuoso';
             const title = document.getElementById('tuneName').value.trim() || 'Untitled Melody';
@@ -459,3 +480,265 @@
             for (let i = 1; i < SIZE / 2; i++) {
                 if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
             }
+
+            const buf2 = buf.slice(r1, r2);
+            const c = new Array(buf2.length).fill(0);
+            for (let i = 0; i < buf2.length; i++) {
+                for (let j = 0; j < buf2.length - i; j++) {
+                    c[i] = c[i] + buf2[j] * buf2[j + i];
+                }
+            }
+
+            let d = 0; while (c[d] > c[d + 1]) d++;
+            let maxval = -1, maxpos = -1;
+            for (let i = d; i < buf2.length; i++) {
+                if (c[i] > maxval) { maxval = c[i]; maxpos = i; }
+            }
+            let T0 = maxpos;
+
+            const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+            const a = (x1 + x3 - 2 * x2) / 2;
+            const b = (x3 - x1) / 2;
+            if (a) T0 = T0 - b / (2 * a);
+
+            return sampleRate / T0;
+        }
+
+        function smoothMelody(melody) {
+            for(let i=1; i<melody.length-1; i++) {
+                const prev = melody[i-1];
+                const curr = melody[i];
+                const next = melody[i+1];
+                if(prev.freq && next.freq && curr.freq) {
+                    if(Math.abs(curr.freq - prev.freq) > 50 && Math.abs(curr.freq - next.freq) > 50) {
+                         curr.freq = (prev.freq + next.freq) / 2;
+                    }
+                }
+            }
+        }
+
+        // --- Sound Generation Utils ---
+        function createReverbBuffer(ctx, duration = 2.5, decay = 2.0) {
+            const sampleRate = ctx.sampleRate;
+            const length = sampleRate * duration;
+            const impulse = ctx.createBuffer(2, length, sampleRate);
+            const left = impulse.getChannelData(0);
+            const right = impulse.getChannelData(1);
+
+            for (let i = 0; i < length; i++) {
+                const n = i / length;
+                const envelope = Math.pow(1 - n, decay);
+                const noiseL = (Math.random() * 2 - 1);
+                const noiseR = (Math.random() * 2 - 1);
+                left[i] = noiseL * envelope;
+                right[i] = noiseR * envelope;
+            }
+            return impulse;
+        }
+
+        // --- Violin Synthesis & Playback ---
+        
+        // Exposed for social click
+        window.playSharedMelody = function(melodyData, title) {
+            stopRecordingOrPlayback(); // Stop any current action
+            statusText.innerText = `Loading shared tune: ${title}...`;
+            playViolin(melodyData);
+        };
+
+        function playViolin(melodyToPlay) {
+            if (!melodyToPlay || !melodyToPlay.length) return;
+            initAudio();
+            
+            isPlaying = true;
+            updateUIState('playing');
+            statusText.innerText = "Playing Violin...";
+
+            const now = audioCtx.currentTime;
+            
+            // 1. Signal Chain
+            const masterGain = audioCtx.createGain();
+            const convolver = audioCtx.createConvolver();
+            convolver.buffer = createReverbBuffer(audioCtx, 2.5, 3.0);
+            const reverbGain = audioCtx.createGain();
+            reverbGain.gain.value = 0.5;
+
+            masterGain.connect(audioCtx.destination);
+            masterGain.connect(convolver);
+            convolver.connect(reverbGain);
+            reverbGain.connect(audioCtx.destination);
+
+            // 2. Tone Shaping
+            const bodyFilter = audioCtx.createBiquadFilter();
+            bodyFilter.type = "peaking";
+            bodyFilter.frequency.value = 550; 
+            bodyFilter.Q.value = 0.8;
+            bodyFilter.gain.value = 4;
+
+            const dynamicLowPass = audioCtx.createBiquadFilter();
+            dynamicLowPass.type = "lowpass";
+            dynamicLowPass.frequency.value = 1200; 
+            dynamicLowPass.Q.value = 0.5;
+
+            bodyFilter.connect(dynamicLowPass);
+            dynamicLowPass.connect(masterGain);
+
+            // 3. Oscillators
+            const osc1 = audioCtx.createOscillator(); osc1.type = 'sawtooth';
+            const osc2 = audioCtx.createOscillator(); osc2.type = 'sawtooth'; osc2.detune.value = 12;
+            const osc3 = audioCtx.createOscillator(); osc3.type = 'triangle';
+
+            const vibrato = audioCtx.createOscillator();
+            const vibratoGain = audioCtx.createGain();
+            vibrato.frequency.value = 5.5;  
+            vibratoGain.gain.value = 12;    
+            
+            vibrato.connect(vibratoGain);
+            vibratoGain.connect(osc1.frequency);
+            vibratoGain.connect(osc2.frequency);
+            vibratoGain.connect(osc3.frequency);
+
+            const oscGain = audioCtx.createGain(); 
+            const g1 = audioCtx.createGain(); g1.gain.value = 0.4;
+            const g2 = audioCtx.createGain(); g2.gain.value = 0.4;
+            const g3 = audioCtx.createGain(); g3.gain.value = 0.5; 
+
+            osc1.connect(g1); osc2.connect(g2); osc3.connect(g3);
+            g1.connect(oscGain); g2.connect(oscGain); g3.connect(oscGain);
+            oscGain.connect(bodyFilter);
+
+            // 4. Playback
+            oscGain.gain.setValueAtTime(0, now);
+            osc1.start(now); osc2.start(now); osc3.start(now); vibrato.start(now);
+
+            playbackNodes = [osc1, osc2, osc3, vibrato, oscGain, masterGain, convolver, reverbGain];
+
+            let lastFreq = melodyToPlay[0].freq || 440;
+            const pitchMultiplier = 2; 
+            const glideTime = 0.08; 
+
+            melodyToPlay.forEach(point => {
+                const time = now + point.time;
+                if (point.freq) {
+                    const targetFreq = point.freq * pitchMultiplier;
+                    osc1.frequency.setTargetAtTime(targetFreq, time, glideTime);
+                    osc2.frequency.setTargetAtTime(targetFreq, time, glideTime);
+                    osc3.frequency.setTargetAtTime(targetFreq / 2, time, glideTime); 
+                    
+                    const dynamics = point.volume; 
+                    oscGain.gain.setTargetAtTime(dynamics * 0.8, time, 0.05);
+                    const targetBrightness = 600 + (dynamics * 3400);
+                    dynamicLowPass.frequency.setTargetAtTime(targetBrightness, time, 0.1);
+                    lastFreq = targetFreq;
+                } else {
+                    oscGain.gain.setTargetAtTime(0, time, 0.05);
+                    dynamicLowPass.frequency.setTargetAtTime(400, time, 0.1);
+                }
+            });
+
+            const totalDuration = melodyToPlay[melodyToPlay.length - 1].time;
+            const stopTime = now + totalDuration + 1.5;
+
+            osc1.stop(stopTime); osc2.stop(stopTime); osc3.stop(stopTime); vibrato.stop(stopTime);
+            
+            startPlaybackVisualizer(now, totalDuration, melodyToPlay); // Pass specific melody
+
+            setTimeout(() => {
+                if(isPlaying) stopPlayback();
+            }, (totalDuration + 2.0) * 1000);
+        }
+
+        function stopPlayback() {
+            playbackNodes.forEach(node => {
+                try { node.stop(); } catch(e){}
+                try { node.disconnect(); } catch(e){}
+            });
+            playbackNodes = [];
+            isPlaying = false;
+            cancelAnimationFrame(animationId);
+            updateUIState('idle_has_recording');
+            statusText.innerText = "Playback finished.";
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // --- Visualization ---
+        function drawVisualizer() {
+            if (!isRecording) return;
+            animationId = requestAnimationFrame(drawVisualizer);
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyser.getByteTimeDomainData(dataArray);
+
+            ctx.fillStyle = 'rgb(0, 0, 0)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ffa726'; 
+            ctx.beginPath();
+
+            const sliceWidth = canvas.width * 1.0 / bufferLength;
+            let x = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                const v = dataArray[i] / 128.0;
+                const y = v * canvas.height / 2;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                x += sliceWidth;
+            }
+            ctx.lineTo(canvas.width, canvas.height / 2);
+            ctx.stroke();
+        }
+
+        function startPlaybackVisualizer(startTime, duration, melodyToVisualize) {
+            function loop() {
+                if (!isPlaying) return;
+                const now = audioCtx.currentTime;
+                const elapsed = now - startTime;
+                if (elapsed > duration) return;
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; 
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                const index = melodyToVisualize.findIndex(p => p.time >= elapsed);
+                if (index > -1) {
+                    const point = melodyToVisualize[index];
+                    if (point.freq) {
+                        const minF = 80; const maxF = 1000;
+                        let normY = (Math.log(point.freq) - Math.log(minF)) / (Math.log(maxF) - Math.log(minF));
+                        normY = 1 - Math.max(0, Math.min(1, normY)); 
+                        const y = normY * canvas.height;
+                        
+                        ctx.fillStyle = '#4caf50';
+                        ctx.beginPath();
+                        ctx.arc(canvas.width / 2, y, 5 + (point.volume * 10), 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = "#fff";
+                        ctx.font = "12px monospace";
+                        ctx.fillText(Math.round(point.freq) + "Hz", canvas.width/2 + 15, y + 4);
+                    }
+                }
+                animationId = requestAnimationFrame(loop);
+            }
+            loop();
+        }
+
+        function updateUIState(state) {
+            recordBtn.disabled = false;
+            stopBtn.disabled = true;
+            playBtn.disabled = true;
+            recordLed.classList.remove('on');
+            playLed.classList.remove('play');
+
+            if (state === 'recording') {
+                recordBtn.disabled = true;
+                stopBtn.disabled = false;
+                statusText.innerText = "Recording... Hum a tune!";
+                recordLed.classList.add('on');
+            } else if (state === 'playing') {
+                recordBtn.disabled = true;
+                stopBtn.disabled = false;
+                playLed.classList.add('play');
+            } else if (state === 'idle_has_recording') {
+                playBtn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
