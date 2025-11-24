@@ -30,6 +30,15 @@
             cursor: not-allowed;
             transform: none;
         }
+        .btn-gold {
+            background: linear-gradient(to bottom, #ffca28, #ff6f00);
+            color: #3e2723;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 1px solid #ff6f00;
+        }
+        .btn-gold:hover {
+            background: linear-gradient(to bottom, #ffd54f, #ff8f00);
+        }
         canvas {
             border-radius: 8px;
             background: #000;
@@ -51,21 +60,39 @@
             background-color: #4caf50;
             box-shadow: 0 0 8px #4caf50, inset 0 1px 2px rgba(255,255,255,0.3);
         }
+        
+        /* Scrollbar for the list */
+        .tune-list::-webkit-scrollbar {
+            width: 8px;
+        }
+        .tune-list::-webkit-scrollbar-track {
+            background: #2d1e1b; 
+        }
+        .tune-list::-webkit-scrollbar-thumb {
+            background: #5d4037; 
+            border-radius: 4px;
+        }
+        .tune-item {
+            transition: background-color 0.2s;
+        }
+        .tune-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
     </style>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-center p-4">
+<body class="min-h-screen flex flex-col items-center p-4">
 
-    <!-- Main Container -->
-    <div class="wood-gradient p-8 rounded-xl shadow-2xl max-w-2xl w-full border border-yellow-900/30 relative overflow-hidden">
+    <!-- Main Instrument -->
+    <div class="wood-gradient p-8 rounded-xl shadow-2xl max-w-2xl w-full border border-yellow-900/30 relative overflow-hidden mb-8">
         
-        <!-- Decoration: F-holes (CSS Shapes) -->
+        <!-- Decoration: F-holes -->
         <div class="absolute top-10 left-4 text-9xl text-black opacity-20 font-serif select-none italic" style="font-family: 'Times New Roman', serif;">f</div>
         <div class="absolute top-10 right-4 text-9xl text-black opacity-20 font-serif select-none italic" style="font-family: 'Times New Roman', serif; transform: scaleX(-1);">f</div>
 
         <div class="relative z-10 flex flex-col items-center">
             
             <h1 class="text-3xl font-bold mb-2 text-amber-100 text-shadow">Hum-to-Violin</h1>
-            <p class="text-amber-200/60 text-sm mb-6">Record a melody, hear it played back on a violin.</p>
+            <p class="text-amber-200/60 text-sm mb-6">Record, Analyze, Play, & Share.</p>
 
             <!-- Visualizer -->
             <div class="relative w-full mb-6">
@@ -74,83 +101,249 @@
                     <div id="recordLed" class="led" title="Recording"></div>
                     <div id="playLed" class="led" title="Playing"></div>
                 </div>
-                <div id="statusText" class="absolute bottom-2 left-3 text-xs text-green-400 font-mono">Ready.</div>
+                <div id="statusText" class="absolute bottom-2 left-3 text-xs text-green-400 font-mono">Connecting to global stage...</div>
             </div>
 
             <!-- Controls -->
             <div class="flex flex-wrap gap-4 justify-center mb-6">
-                <button id="recordBtn" class="btn-wood text-white font-bold py-3 px-8 rounded-full flex items-center gap-2 hover:bg-amber-800">
-                    <i class="fas fa-microphone"></i>
-                    <span>Record</span>
+                <button id="recordBtn" class="btn-wood text-white font-bold py-3 px-6 rounded-full flex items-center gap-2 hover:bg-amber-800">
+                    <i class="fas fa-microphone"></i> <span>Record</span>
                 </button>
 
-                <button id="stopBtn" class="btn-wood text-white font-bold py-3 px-8 rounded-full flex items-center gap-2 hover:bg-amber-800" disabled>
-                    <i class="fas fa-stop"></i>
-                    <span>Stop</span>
+                <button id="stopBtn" class="btn-wood text-white font-bold py-3 px-6 rounded-full flex items-center gap-2 hover:bg-amber-800" disabled>
+                    <i class="fas fa-stop"></i> <span>Stop</span>
                 </button>
 
-                <button id="playBtn" class="btn-wood text-white font-bold py-3 px-8 rounded-full flex items-center gap-2 hover:bg-amber-800" disabled>
-                    <i class="fas fa-music"></i>
-                    <span>Play Violin</span>
+                <button id="playBtn" class="btn-wood text-white font-bold py-3 px-6 rounded-full flex items-center gap-2 hover:bg-amber-800" disabled>
+                    <i class="fas fa-music"></i> <span>Play</span>
                 </button>
             </div>
 
-            <!-- Settings / Info -->
-            <div class="bg-black/30 p-4 rounded-lg w-full text-sm text-amber-100/70 border border-amber-900/30">
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-bold text-amber-100">Tips:</span>
+            <!-- Publishing Section (Hidden until recording exists) -->
+            <div id="publishSection" class="w-full bg-black/20 p-4 rounded-lg border border-amber-900/30 hidden transition-all">
+                <h3 class="text-amber-100 font-bold mb-2 text-sm">Publish your Tune</h3>
+                <div class="flex gap-2">
+                    <input type="text" id="authorName" placeholder="Your Name" class="bg-black/50 border border-amber-900/50 rounded px-3 py-2 text-amber-100 text-sm flex-grow focus:outline-none focus:border-amber-500">
+                    <input type="text" id="tuneName" placeholder="Tune Title" class="bg-black/50 border border-amber-900/50 rounded px-3 py-2 text-amber-100 text-sm flex-grow focus:outline-none focus:border-amber-500">
+                    <button id="publishBtn" class="btn-gold font-bold py-2 px-4 rounded text-sm flex items-center gap-2">
+                        <i class="fas fa-cloud-upload-alt"></i> Share
+                    </button>
                 </div>
-                <ul class="list-disc list-inside space-y-1 ml-1">
-                    <li>Hum clearly and loudly.</li>
-                    <li>Use "Doo" or "Dah" sounds for best pitch detection.</li>
-                    <li>Avoid background noise.</li>
-                </ul>
             </div>
 
         </div>
     </div>
 
+    <!-- Community Section -->
+    <div class="max-w-2xl w-full">
+        <h2 class="text-2xl font-bold text-amber-100 mb-4 flex items-center gap-2">
+            <i class="fas fa-globe-americas text-amber-500"></i> Shared Tunes
+        </h2>
+        
+        <div class="bg-[#1e1411] border border-amber-900/30 rounded-xl overflow-hidden shadow-xl h-64 flex flex-col">
+            <!-- Header -->
+            <div class="flex bg-[#2d1e1b] p-3 text-xs font-bold text-amber-500 uppercase tracking-wider">
+                <div class="w-12">Play</div>
+                <div class="flex-1">Title</div>
+                <div class="w-1/4">Artist</div>
+                <div class="w-20 text-right">Date</div>
+            </div>
+            
+            <!-- List Container -->
+            <div id="tunesList" class="tune-list overflow-y-auto flex-1 p-2 space-y-1">
+                <div class="text-center text-gray-500 py-8 text-sm">Loading community tunes...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+        import { getFirestore, collection, addDoc, onSnapshot, query, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+        // --- Firebase Setup ---
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        let currentUser = null;
+
+        // Auth & Listener
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                    console.log("Signed in with custom token");
+                } else {
+                    await signInAnonymously(auth);
+                    console.log("Signed in anonymously");
+                }
+            } catch (error) {
+                console.error("Auth Failed, retrying anonymous", error);
+                try {
+                    await signInAnonymously(auth);
+                } catch (e) {
+                    document.getElementById('statusText').innerText = "Connection failed. Offline mode.";
+                }
+            }
+        };
+
+        initAuth();
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('statusText').innerText = "Connected. Ready to record.";
+                setupTunesListener();
+            }
+        });
+
+        // --- Database Logic ---
+
+        // Listen for tunes
+        function setupTunesListener() {
+            if (!currentUser) return;
+            // Using simple collection query - filtering/sorting in memory as per rules
+            const tunesRef = collection(db, 'artifacts', appId, 'public', 'data', 'violin_tunes');
+            
+            onSnapshot(tunesRef, (snapshot) => {
+                const tunesListEl = document.getElementById('tunesList');
+                tunesListEl.innerHTML = ''; // Clear
+
+                const tunes = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    tunes.push({ id: doc.id, ...data });
+                });
+
+                // Sort by date desc (newest first) in memory
+                tunes.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+                if (tunes.length === 0) {
+                    tunesListEl.innerHTML = '<div class="text-center text-gray-500 py-8 text-sm">No tunes shared yet. Be the first!</div>';
+                    return;
+                }
+
+                tunes.forEach(tune => {
+                    const date = tune.createdAt ? new Date(tune.createdAt.seconds * 1000).toLocaleDateString() : 'Just now';
+                    const el = document.createElement('div');
+                    el.className = 'tune-item flex items-center p-2 rounded cursor-pointer text-sm border-b border-amber-900/10';
+                    el.innerHTML = `
+                        <div class="w-12 flex justify-center">
+                            <button class="w-8 h-8 rounded-full bg-amber-900/50 hover:bg-amber-600 flex items-center justify-center text-amber-100 transition-colors play-shared-btn">
+                                <i class="fas fa-play text-xs"></i>
+                            </button>
+                        </div>
+                        <div class="flex-1 font-medium text-amber-100 pl-2 truncate">${escapeHtml(tune.title || 'Untitled')}</div>
+                        <div class="w-1/4 text-amber-200/60 truncate text-xs">${escapeHtml(tune.author || 'Anonymous')}</div>
+                        <div class="w-20 text-right text-gray-500 text-xs">${date}</div>
+                    `;
+                    
+                    // Attach click handler for play
+                    const playBtn = el.querySelector('.play-shared-btn');
+                    playBtn.onclick = () => {
+                        window.playSharedMelody(JSON.parse(tune.melodyData), tune.title);
+                    };
+
+                    tunesListEl.appendChild(el);
+                });
+            }, (error) => {
+                console.error("Error fetching tunes:", error);
+            });
+        }
+
+        // Publish Tune
+        window.publishCurrentTune = async function() {
+            if (!currentUser) return;
+            const btn = document.getElementById('publishBtn');
+            const author = document.getElementById('authorName').value.trim() || 'Anonymous Virtuoso';
+            const title = document.getElementById('tuneName').value.trim() || 'Untitled Melody';
+            
+            // Get current detected melody from global scope
+            const melodyData = JSON.stringify(window.currentDetectedMelody);
+
+            if (!melodyData || melodyData.length < 10) {
+                alert("Recording is empty!");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+
+            try {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'violin_tunes'), {
+                    userId: currentUser.uid,
+                    author: author,
+                    title: title,
+                    melodyData: melodyData,
+                    createdAt: serverTimestamp()
+                });
+                
+                btn.innerHTML = '<i class="fas fa-check"></i> Published!';
+                document.getElementById('publishSection').classList.add('hidden');
+                
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Share';
+                }, 2000);
+
+            } catch (e) {
+                console.error("Error adding document: ", e);
+                btn.innerHTML = 'Error!';
+                btn.disabled = false;
+            }
+        }
+
+        // Helper
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+    </script>
+
+    <!-- Audio Logic Script -->
     <script>
         // --- Configuration ---
         const CONFIG = {
             sampleRate: 44100,
             fftSize: 2048,
-            smoothing: 50, // ms between pitch checks during analysis
-            minVolume: 0.02, // Silence threshold
-            violin: {
-                attack: 0.1,
-                decay: 0.1,
-                vibratoSpeed: 6, // Hz
-                vibratoDepth: 10, // Cents (approx)
-            }
+            smoothing: 50,
+            minVolume: 0.02,
         };
 
         // --- State ---
         let audioCtx;
         let mediaRecorder;
         let audioChunks = [];
-        let recordedBuffer = null;
         let isRecording = false;
         let isPlaying = false;
         let analyser;
         let animationId;
-        let playbackNodes = []; // Store active oscillators/nodes to stop them
-        let detectedMelody = []; // Array of {time, freq, volume}
+        let playbackNodes = []; 
+        window.currentDetectedMelody = []; // Global for publishing
 
         // --- DOM Elements ---
         const recordBtn = document.getElementById('recordBtn');
         const stopBtn = document.getElementById('stopBtn');
         const playBtn = document.getElementById('playBtn');
+        const publishBtn = document.getElementById('publishBtn');
         const canvas = document.getElementById('visualizer');
         const ctx = canvas.getContext('2d');
         const statusText = document.getElementById('statusText');
         const recordLed = document.getElementById('recordLed');
         const playLed = document.getElementById('playLed');
+        const publishSection = document.getElementById('publishSection');
 
         // --- Event Listeners ---
         recordBtn.addEventListener('click', startRecording);
         stopBtn.addEventListener('click', stopRecordingOrPlayback);
-        playBtn.addEventListener('click', playViolin);
+        playBtn.addEventListener('click', () => playViolin(window.currentDetectedMelody));
+        publishBtn.addEventListener('click', () => window.publishCurrentTune());
 
         // --- Initialization ---
         function initAudio() {
@@ -166,37 +359,34 @@
         async function startRecording() {
             initAudio();
             audioChunks = [];
+            publishSection.classList.add('hidden');
             
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                 mediaRecorder = new MediaRecorder(stream);
                 
-                // Real-time visualization set up
                 const source = audioCtx.createMediaStreamSource(stream);
                 analyser = audioCtx.createAnalyser();
                 analyser.fftSize = 2048;
                 source.connect(analyser);
                 
-                mediaRecorder.ondataavailable = (e) => {
-                    audioChunks.push(e.data);
-                };
+                mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
 
                 mediaRecorder.onstop = async () => {
-                    // Turn off mic stream
                     stream.getTracks().forEach(track => track.stop());
                     
                     const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
                     const arrayBuffer = await audioBlob.arrayBuffer();
-                    recordedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                    const recordedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
                     
-                    statusText.innerText = "Processing audio...";
+                    statusText.innerText = "Analyzing melody...";
                     analyzeAudioBuffer(recordedBuffer);
                 };
 
                 mediaRecorder.start();
                 isRecording = true;
                 updateUIState('recording');
-                drawVisualizer(); // Start visualizer loop
+                drawVisualizer(); 
 
             } catch (err) {
                 console.error("Error accessing microphone:", err);
@@ -208,20 +398,18 @@
             if (isRecording) {
                 mediaRecorder.stop();
                 isRecording = false;
-                // Visualizer will be stopped by UI update inside onstop
             } else if (isPlaying) {
                 stopPlayback();
             }
         }
 
-        // --- Audio Analysis (Pitch Detection) ---
-        // We analyze the full buffer post-recording for better accuracy than real-time
+        // --- Audio Analysis ---
         function analyzeAudioBuffer(buffer) {
-            const channelData = buffer.getChannelData(0); // Mono analysis
+            const channelData = buffer.getChannelData(0); 
             const sampleRate = buffer.sampleRate;
             const stepSize = Math.floor(sampleRate * (CONFIG.smoothing / 1000));
             
-            detectedMelody = [];
+            window.currentDetectedMelody = [];
 
             for (let i = 0; i < channelData.length; i += stepSize) {
                 const chunk = channelData.slice(i, i + CONFIG.fftSize);
@@ -232,45 +420,37 @@
                 if (volume > CONFIG.minVolume) {
                     const freq = autoCorrelate(chunk, sampleRate);
                     if (freq !== -1) {
-                        detectedMelody.push({
+                        window.currentDetectedMelody.push({
                             time: i / sampleRate,
                             freq: freq,
-                            volume: Math.min(volume * 4, 1) // Boost volume slightly
+                            volume: Math.min(volume * 4, 1) 
                         });
                     } else {
-                        // Unpitched sound or silence logic can go here
-                        detectedMelody.push({ time: i / sampleRate, freq: null, volume: 0 });
+                        window.currentDetectedMelody.push({ time: i / sampleRate, freq: null, volume: 0 });
                     }
                 } else {
-                    detectedMelody.push({ time: i / sampleRate, freq: null, volume: 0 });
+                    window.currentDetectedMelody.push({ time: i / sampleRate, freq: null, volume: 0 });
                 }
             }
             
-            // Post-process: Smoothing (Simple moving average for pitch)
-            smoothMelody();
-
-            statusText.innerText = `Analyzed! ${detectedMelody.length} points. Ready to play.`;
+            smoothMelody(window.currentDetectedMelody);
+            statusText.innerText = `Ready! Analyzed ${window.currentDetectedMelody.length} points.`;
             updateUIState('idle_has_recording');
+            publishSection.classList.remove('hidden');
         }
 
         function getRMS(buffer) {
             let sum = 0;
-            for (let i = 0; i < buffer.length; i++) {
-                sum += buffer[i] * buffer[i];
-            }
+            for (let i = 0; i < buffer.length; i++) sum += buffer[i] * buffer[i];
             return Math.sqrt(sum / buffer.length);
         }
 
-        // Basic Autocorrelation Algorithm
         function autoCorrelate(buf, sampleRate) {
             const SIZE = buf.length;
             let rms = 0;
-            for (let i = 0; i < SIZE; i++) {
-                const val = buf[i];
-                rms += val * val;
-            }
+            for (let i = 0; i < SIZE; i++) rms += buf[i] * buf[i];
             rms = Math.sqrt(rms / SIZE);
-            if (rms < 0.01) return -1; // Not enough signal
+            if (rms < 0.01) return -1; 
 
             let r1 = 0, r2 = SIZE - 1, thres = 0.2;
             for (let i = 0; i < SIZE / 2; i++) {
@@ -279,365 +459,3 @@
             for (let i = 1; i < SIZE / 2; i++) {
                 if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
             }
-
-            const buf2 = buf.slice(r1, r2);
-            const c = new Array(buf2.length).fill(0);
-            for (let i = 0; i < buf2.length; i++) {
-                for (let j = 0; j < buf2.length - i; j++) {
-                    c[i] = c[i] + buf2[j] * buf2[j + i];
-                }
-            }
-
-            let d = 0; while (c[d] > c[d + 1]) d++;
-            let maxval = -1, maxpos = -1;
-            for (let i = d; i < buf2.length; i++) {
-                if (c[i] > maxval) {
-                    maxval = c[i];
-                    maxpos = i;
-                }
-            }
-            let T0 = maxpos;
-
-            // Parabolic interpolation for better precision
-            const x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
-            const a = (x1 + x3 - 2 * x2) / 2;
-            const b = (x3 - x1) / 2;
-            if (a) T0 = T0 - b / (2 * a);
-
-            return sampleRate / T0;
-        }
-
-        function smoothMelody() {
-            // Remove outliers and smooth frequency transitions
-            for(let i=1; i<detectedMelody.length-1; i++) {
-                const prev = detectedMelody[i-1];
-                const curr = detectedMelody[i];
-                const next = detectedMelody[i+1];
-
-                if(prev.freq && next.freq && curr.freq) {
-                    // If current is drastically different from neighbors, average them
-                    if(Math.abs(curr.freq - prev.freq) > 50 && Math.abs(curr.freq - next.freq) > 50) {
-                         curr.freq = (prev.freq + next.freq) / 2;
-                    }
-                }
-            }
-        }
-
-        // --- Sound Generation Utils ---
-        
-        // Create an Impulse Response for Reverb (Concert Hall simulation)
-        // Improved for a "darker", smoother hall sound
-        function createReverbBuffer(ctx, duration = 2.5, decay = 2.0) {
-            const sampleRate = ctx.sampleRate;
-            const length = sampleRate * duration;
-            const impulse = ctx.createBuffer(2, length, sampleRate);
-            const left = impulse.getChannelData(0);
-            const right = impulse.getChannelData(1);
-
-            for (let i = 0; i < length; i++) {
-                const n = i / length;
-                // Exponential decay
-                const envelope = Math.pow(1 - n, decay);
-                
-                // Add simple LowPass filtering to the reverb tail (simple accumulation)
-                // This makes the reverb less "metallic"
-                const noiseL = (Math.random() * 2 - 1);
-                const noiseR = (Math.random() * 2 - 1);
-                
-                left[i] = noiseL * envelope;
-                right[i] = noiseR * envelope;
-            }
-            return impulse;
-        }
-
-        // --- Violin Synthesis & Playback ---
-        function playViolin() {
-            if (!detectedMelody.length) return;
-            initAudio();
-            
-            isPlaying = true;
-            updateUIState('playing');
-            statusText.innerText = "Playing Violin (Smooth)...";
-
-            const now = audioCtx.currentTime;
-            
-            // --- 1. Signal Chain Setup ---
-
-            const masterGain = audioCtx.createGain();
-            
-            // Reverb - Darker and wetter for "Cinematic" feel
-            const convolver = audioCtx.createConvolver();
-            convolver.buffer = createReverbBuffer(audioCtx, 2.5, 3.0);
-            const reverbGain = audioCtx.createGain();
-            reverbGain.gain.value = 0.5; // 50% Wet signal
-
-            // Master -> Destination (Direct) & Master -> Reverb -> Destination
-            masterGain.connect(audioCtx.destination);
-            masterGain.connect(convolver);
-            convolver.connect(reverbGain);
-            reverbGain.connect(audioCtx.destination);
-
-
-            // --- 2. Tone Shaping (The "Violin Body") ---
-            
-            // Filter 1: Main Body Resonance (The "Wood")
-            const bodyFilter = audioCtx.createBiquadFilter();
-            bodyFilter.type = "peaking";
-            bodyFilter.frequency.value = 550; 
-            bodyFilter.Q.value = 0.8;
-            bodyFilter.gain.value = 4;
-
-            // Filter 2: High Cut (The "Smoothness") - Dynamic!
-            // We will modulate this frequency based on volume later
-            const dynamicLowPass = audioCtx.createBiquadFilter();
-            dynamicLowPass.type = "lowpass";
-            dynamicLowPass.frequency.value = 1200; // Start quite muffled (smooth)
-            dynamicLowPass.Q.value = 0.5;
-
-            // Chain: Source -> Body -> DynamicLP -> Master
-            bodyFilter.connect(dynamicLowPass);
-            dynamicLowPass.connect(masterGain);
-
-
-            // --- 3. Oscillators (The String) ---
-            
-            // Osc 1: Sawtooth (The Bow bite)
-            const osc1 = audioCtx.createOscillator();
-            osc1.type = 'sawtooth';
-
-            // Osc 2: Sawtooth Detuned (Ensemble effect)
-            const osc2 = audioCtx.createOscillator();
-            osc2.type = 'sawtooth';
-            osc2.detune.value = 12; // Slightly wider detune
-
-            // Osc 3: Triangle Sub (The "Body Warmth" - Removes the toy sound)
-            const osc3 = audioCtx.createOscillator();
-            osc3.type = 'triangle';
-
-            // Vibrato (LFO) - Slower and subtler
-            const vibrato = audioCtx.createOscillator();
-            const vibratoGain = audioCtx.createGain();
-            vibrato.frequency.value = 5.5;  // Classical vibrato speed
-            vibratoGain.gain.value = 12;    // Depth
-            
-            // LFO connections
-            vibrato.connect(vibratoGain);
-            vibratoGain.connect(osc1.frequency);
-            vibratoGain.connect(osc2.frequency);
-            vibratoGain.connect(osc3.frequency);
-
-            // Mixer for Oscillators
-            const oscGain = audioCtx.createGain(); 
-            
-            // Mix: Sawtooths are bright, Triangle is warm.
-            // We use gain nodes to balance them before the main envelope
-            const g1 = audioCtx.createGain(); g1.gain.value = 0.4;
-            const g2 = audioCtx.createGain(); g2.gain.value = 0.4;
-            const g3 = audioCtx.createGain(); g3.gain.value = 0.5; // Good amount of body
-
-            osc1.connect(g1);
-            osc2.connect(g2);
-            osc3.connect(g3);
-            
-            g1.connect(oscGain);
-            g2.connect(oscGain);
-            g3.connect(oscGain);
-
-            oscGain.connect(bodyFilter);
-
-
-            // --- 4. Scheduling Playback ---
-            
-            oscGain.gain.setValueAtTime(0, now);
-            osc1.start(now);
-            osc2.start(now);
-            osc3.start(now);
-            vibrato.start(now);
-
-            // Store for cleanup
-            playbackNodes = [osc1, osc2, osc3, vibrato, oscGain, masterGain, convolver, reverbGain];
-
-            let lastFreq = detectedMelody[0].freq || 440;
-            const pitchMultiplier = 2; // Keep the octave shift
-
-            // Smooth glide time (Portamento)
-            const glideTime = 0.08; 
-
-            detectedMelody.forEach(point => {
-                const time = now + point.time;
-                
-                if (point.freq) {
-                    const targetFreq = point.freq * pitchMultiplier;
-                    
-                    // 1. Pitch Glide (The "Finger slide")
-                    osc1.frequency.setTargetAtTime(targetFreq, time, glideTime);
-                    osc2.frequency.setTargetAtTime(targetFreq, time, glideTime);
-                    osc3.frequency.setTargetAtTime(targetFreq / 2, time, glideTime); // Osc3 is Sub-Octave
-                    
-                    // 2. Volume & Tone Dynamics (The "Bow pressure")
-                    // Real violins get brighter as they get louder.
-                    // Map volume (0-1) to Filter Frequency (800Hz - 5000Hz)
-                    
-                    const dynamics = point.volume; // 0 to 1
-                    
-                    // Volume ramp
-                    oscGain.gain.setTargetAtTime(dynamics * 0.8, time, 0.05);
-                    
-                    // Filter brightness ramp (This is key for realism!)
-                    // Quiet = 600Hz (Muffled), Loud = 4000Hz (Bright)
-                    const targetBrightness = 600 + (dynamics * 3400);
-                    dynamicLowPass.frequency.setTargetAtTime(targetBrightness, time, 0.1);
-
-                    lastFreq = targetFreq;
-                } else {
-                    // Rest / Silence
-                    // Don't drop pitch to 0, just fade out
-                    oscGain.gain.setTargetAtTime(0, time, 0.05);
-                    // Dampen filter on release
-                    dynamicLowPass.frequency.setTargetAtTime(400, time, 0.1);
-                }
-            });
-
-            // Stop at end
-            const totalDuration = detectedMelody[detectedMelody.length - 1].time;
-            const stopTime = now + totalDuration + 1.5;
-
-            osc1.stop(stopTime);
-            osc2.stop(stopTime);
-            osc3.stop(stopTime);
-            vibrato.stop(stopTime);
-            
-            // Animation for playback
-            startPlaybackVisualizer(now, totalDuration);
-
-            // Cleanup
-            setTimeout(() => {
-                if(isPlaying) stopPlayback();
-            }, (totalDuration + 2.0) * 1000);
-        }
-
-        function stopPlayback() {
-            playbackNodes.forEach(node => {
-                try { node.stop(); } catch(e){}
-                try { node.disconnect(); } catch(e){}
-            });
-            playbackNodes = [];
-            isPlaying = false;
-            cancelAnimationFrame(animationId);
-            updateUIState('idle_has_recording');
-            statusText.innerText = "Playback finished.";
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-        }
-
-        // --- Visualization ---
-
-        function drawVisualizer() {
-            if (!isRecording) return;
-            animationId = requestAnimationFrame(drawVisualizer);
-
-            const bufferLength = analyser.frequencyBinCount;
-            const dataArray = new Uint8Array(bufferLength);
-            analyser.getByteTimeDomainData(dataArray);
-
-            ctx.fillStyle = 'rgb(0, 0, 0)';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = '#ffa726'; // Orange-ish
-            ctx.beginPath();
-
-            const sliceWidth = canvas.width * 1.0 / bufferLength;
-            let x = 0;
-
-            for (let i = 0; i < bufferLength; i++) {
-                const v = dataArray[i] / 128.0;
-                const y = v * canvas.height / 2;
-
-                if (i === 0) {
-                    ctx.moveTo(x, y);
-                } else {
-                    ctx.lineTo(x, y);
-                }
-
-                x += sliceWidth;
-            }
-
-            ctx.lineTo(canvas.width, canvas.height / 2);
-            ctx.stroke();
-        }
-
-        function startPlaybackVisualizer(startTime, duration) {
-            function loop() {
-                if (!isPlaying) return;
-                
-                const now = audioCtx.currentTime;
-                const elapsed = now - startTime;
-                
-                if (elapsed > duration) return;
-
-                // Draw visualized pitch history
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'; // Fade effect
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                // Find current note index
-                const index = detectedMelody.findIndex(p => p.time >= elapsed);
-                if (index > -1) {
-                    const point = detectedMelody[index];
-                    
-                    if (point.freq) {
-                        // Draw frequency line
-                        // Map reasonable human vocal range 80Hz - 1000Hz to canvas height
-                        const minF = 80;
-                        const maxF = 1000;
-                        const logF = Math.log(point.freq);
-                        const logMin = Math.log(minF);
-                        const logMax = Math.log(maxF);
-                        
-                        let normY = (logF - logMin) / (logMax - logMin);
-                        normY = 1 - Math.max(0, Math.min(1, normY)); // Invert so high pitch is high up
-
-                        const y = normY * canvas.height;
-                        
-                        ctx.fillStyle = '#4caf50';
-                        ctx.beginPath();
-                        ctx.arc(canvas.width / 2, y, 5 + (point.volume * 10), 0, Math.PI * 2);
-                        ctx.fill();
-
-                        // Draw note text estimate (simple approximation)
-                        ctx.fillStyle = "#fff";
-                        ctx.font = "12px monospace";
-                        ctx.fillText(Math.round(point.freq) + "Hz", canvas.width/2 + 15, y + 4);
-                    }
-                }
-                
-                animationId = requestAnimationFrame(loop);
-            }
-            loop();
-        }
-
-        // --- UI State Management ---
-        function updateUIState(state) {
-            recordBtn.disabled = false;
-            stopBtn.disabled = true;
-            playBtn.disabled = true;
-            
-            recordLed.classList.remove('on');
-            playLed.classList.remove('play');
-
-            if (state === 'recording') {
-                recordBtn.disabled = true;
-                stopBtn.disabled = false;
-                statusText.innerText = "Recording... Hum a tune!";
-                recordLed.classList.add('on');
-            } else if (state === 'playing') {
-                recordBtn.disabled = true;
-                stopBtn.disabled = false;
-                playLed.classList.add('play');
-            } else if (state === 'idle_has_recording') {
-                playBtn.disabled = false;
-            }
-        }
-
-    </script>
-</body>
-</html>
